@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gol de Letras</title>
+<style>
+  :root{
+    --bg:#0b3d1e; --field:#1f8a3e; --field2:#1a7a36; --card:#fffdf6; --ink:#1b1b1b;
+    --a:#2fb34a; --b:#e0453a; --x:#2f7de0; --y:#f2c12e; --focus:#ffde59;
+    --s1:#d6336c; --s2:#1c7ed6; --s3:#e8590c; --s4:#7048e8;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:#fff;
+    font-family:"Trebuchet MS","Segoe UI",Arial,sans-serif;user-select:none}
+  .screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;padding:2vh 3vw}
+  .screen.on{display:flex}
+  button{font-family:inherit;cursor:pointer;border:none;border-radius:22px;font-weight:bold;color:#fff;
+    box-shadow:0 6px 0 rgba(0,0,0,.35);transition:transform .08s}
+  button:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.35)}
+  button.focus{outline:8px solid var(--focus);outline-offset:4px}
+  button:disabled{opacity:.45;cursor:default}
+  .pad{display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:50%;
+    background:#222;color:#fff;font-size:.75em;margin-right:.4em;border:3px solid #fff;flex:none}
+  .pad.A{background:var(--a)} .pad.B{background:var(--b)} .pad.X{background:var(--x)} .pad.Y{background:var(--y);color:#222}
+
+  /* Título */
+  h1{font-size:min(13vh,110px);margin:0 0 1vh;letter-spacing:2px;text-shadow:0 6px 0 rgba(0,0,0,.35)}
+  .sub{font-size:min(4vh,32px);opacity:.9;margin-bottom:5vh}
+  .bigbtn{font-size:min(7vh,56px);padding:2.5vh 6vw;background:var(--a);display:flex;align-items:center}
+  .smallbtn{font-size:min(3vh,24px);padding:1.2vh 2vw;background:#3a5a45;margin-top:4vh}
+  .ball-deco{font-size:min(16vh,130px);animation:bounce 1.2s infinite}
+  @keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-3vh)}}
+
+  /* Niveles */
+  .levels{display:flex;gap:3vw;margin-top:3vh}
+  .lvl{width:26vw;max-width:340px;height:44vh;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    font-size:min(4.5vh,36px);background:var(--x);gap:2vh}
+  .lvl .ex{font-size:min(7vh,56px);background:var(--card);color:var(--ink);border-radius:14px;padding:1vh 2vw}
+  .lvl:nth-child(2){background:#7b3fd1} .lvl:nth-child(3){background:#d1593f}
+
+  /* Juego */
+  #play{justify-content:flex-start;padding:1.5vh 2vw}
+  .top{width:100%;display:flex;align-items:center;justify-content:space-between;height:9vh}
+  .score{font-size:min(5vh,40px);background:rgba(0,0,0,.35);padding:.6vh 2vw;border-radius:16px}
+  .dots{display:flex;gap:.8vw}
+  .dot{width:2.6vh;height:2.6vh;border-radius:50%;background:rgba(255,255,255,.25);border:3px solid rgba(255,255,255,.5)}
+  .dot.ok{background:var(--a);border-color:#fff} .dot.miss{background:#999;border-color:#fff} .dot.now{border-color:var(--focus);transform:scale(1.25)}
+  .menubtn{font-size:min(2.6vh,22px);padding:1vh 1.4vw;background:#3a5a45;display:flex;align-items:center}
+  .card{background:var(--card);color:var(--ink);border-radius:30px;width:72vw;height:33vh;margin-top:1vh;
+    display:flex;align-items:center;justify-content:center;box-shadow:0 10px 0 rgba(0,0,0,.3);position:relative}
+  .word{font-size:min(19vh,160px);font-weight:bold;letter-spacing:.04em;display:flex;gap:.08em}
+  .syl{padding:0 .04em;border-radius:12px;transition:all .2s}
+  .syl.c0{color:var(--s1)} .syl.c1{color:var(--s2)} .syl.c2{color:var(--s3)} .syl.c3{color:var(--s4)}
+  .syl.lit{background:var(--y);color:#111;transform:scale(1.12)}
+  .word.joined .syl{padding:0}
+  .feedback{height:7vh;font-size:min(5vh,40px);margin:1.6vh 0 .6vh;text-align:center;text-shadow:0 3px 0 rgba(0,0,0,.4)}
+  .actions{display:flex;gap:2.5vw;align-items:center}
+  .act{font-size:min(4.2vh,34px);padding:2vh 2.4vw;display:flex;align-items:center;min-height:11vh}
+  .act.listen{background:var(--x)} .act.help{background:#c99a00} .act.read{background:var(--a);font-size:min(5.4vh,44px);padding:2.4vh 3.4vw}
+  .act.read.listening{background:#e0453a;animation:pulse 1s infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,80,80,.8)}50%{box-shadow:0 0 0 22px rgba(255,80,80,0)}}
+  .helper{position:absolute;right:1.2vw;bottom:1.2vh;font-size:16px;padding:8px 14px;background:#6b6b6b;border-radius:12px;display:none}
+  body.helper-on .helper{display:block}
+  .heard{position:absolute;left:1.2vw;bottom:1vh;font-size:15px;color:#888}
+
+  /* Cancha */
+  .fieldbox{width:96vw;height:19vh;margin-top:auto;position:relative;border-radius:18px;overflow:hidden;
+    background:repeating-linear-gradient(90deg,var(--field) 0 8vw,var(--field2) 8vw 16vw);border:4px solid rgba(255,255,255,.6)}
+  .line{position:absolute;top:0;bottom:0;left:50%;width:4px;background:rgba(255,255,255,.6)}
+  .goal{position:absolute;right:0;top:12%;height:76%;width:7vw;border:6px solid #fff;border-right:none;
+    background:repeating-linear-gradient(45deg,rgba(255,255,255,.35) 0 3px,transparent 3px 12px),repeating-linear-gradient(-45deg,rgba(255,255,255,.35) 0 3px,transparent 3px 12px)}
+  .keeper{position:absolute;right:7.6vw;top:35%;width:2.6vw;height:30%;background:#f2c12e;border-radius:14px;border:3px solid #222;transition:top .35s}
+  .ball{position:absolute;left:4vw;top:50%;font-size:9vh;line-height:1;transform:translate(-50%,-50%);transition:left .7s cubic-bezier(.2,.8,.3,1),top .7s}
+  .ball.kick{animation:spin .7s linear}
+  @keyframes spin{to{rotate:720deg}}
+  .golazo{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:min(22vh,190px);font-weight:900;
+    color:var(--y);text-shadow:0 8px 0 #000;pointer-events:none;opacity:0}
+  .golazo.show{animation:pop 1.6s ease-out}
+  @keyframes pop{0%{opacity:0;transform:scale(.3)}20%{opacity:1;transform:scale(1.15)}70%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.1)}}
+  .confetti{position:fixed;top:-5vh;width:14px;height:22px;z-index:50;pointer-events:none;animation:fall 2.2s linear forwards}
+  @keyframes fall{to{transform:translateY(115vh) rotate(720deg)}}
+
+  /* Final */
+  .trophy{font-size:min(22vh,180px)}
+  .final{font-size:min(7vh,56px);margin:1vh 0 1vh}
+  .stars{font-size:min(9vh,72px);margin-bottom:3vh}
+  .row{display:flex;gap:3vw}
+
+  /* Panel */
+  #panel{justify-content:flex-start;align-items:stretch;background:#f4f6f8;color:#222;overflow:auto;padding:24px 40px;user-select:text}
+  #panel h2{margin:0 0 8px} #panel h3{margin:18px 0 6px}
+  .kpis{display:flex;gap:14px;flex-wrap:wrap}
+  .kpi{background:#fff;border-radius:12px;padding:12px 18px;min-width:150px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+  .kpi b{display:block;font-size:28px}
+  table{border-collapse:collapse;background:#fff;font-size:15px}
+  td,th{padding:6px 12px;border-bottom:1px solid #ddd;text-align:left}
+  .pbtn{font-size:16px;padding:10px 16px;background:#2f7de0;border-radius:10px;box-shadow:none;margin-right:10px}
+  .note{font-size:14px;color:#555;max-width:900px}
+  .warn{position:fixed;left:50%;transform:translateX(-50%);bottom:2vh;background:#b3261e;color:#fff;padding:10px 18px;border-radius:12px;font-size:18px;display:none;z-index:60}
+</style>
+</head>
+<body>
+
+<!-- PORTADA -->
+<section id="title" class="screen on">
+  <div class="ball-deco">⚽</div>
+  <h1>Gol de Letras</h1>
+  <div class="sub">Lee en voz alta y mete goles</div>
+  <button class="bigbtn" data-nav onclick="goLevels()"><span class="pad A">A</span>JUGAR</button>
+  <button class="smallbtn" data-nav onclick="openPanel()">📊 Panel para el ayudante</button>
+</section>
+
+<!-- NIVELES -->
+<section id="levels" class="screen">
+  <div class="sub" style="margin-bottom:1vh;font-size:min(6vh,48px)">Elige tu cancha</div>
+  <div class="levels">
+    <button class="lvl" data-nav onclick="startMatch(1)">Nivel 1<span class="ex">ma</span>Sílabas</button>
+    <button class="lvl" data-nav onclick="startMatch(2)">Nivel 2<span class="ex">ca·sa</span>Palabras cortas</button>
+    <button class="lvl" data-nav onclick="startMatch(3)">Nivel 3<span class="ex">pe·lo·ta</span>Palabras largas</button>
+  </div>
+  <button class="smallbtn" data-nav onclick="show('title')"><span class="pad B">B</span>Volver</button>
+</section>
+
+<!-- JUEGO -->
+<section id="play" class="screen">
+  <div class="top">
+    <div class="score" id="score">⚽ Goles: 0</div>
+    <div class="dots" id="dots"></div>
+    <button class="menubtn" onclick="quitMatch()"><span class="pad B">B</span>Salir</button>
+  </div>
+  <div class="card">
+    <div class="word" id="word"></div>
+    <div class="heard" id="heard"></div>
+    <button class="helper" onclick="helperGoal()">✔ Lo leyó bien (G)</button>
+  </div>
+  <div class="feedback" id="feedback"></div>
+  <div class="actions">
+    <button class="act listen" id="btnListen" onclick="doListen()"><span class="pad X">X</span>🔊 Escuchar</button>
+    <button class="act read" id="btnRead" onclick="doRead()"><span class="pad A">A</span>🎤 ¡Leer!</button>
+    <button class="act help" id="btnHelp" onclick="doHelp()"><span class="pad Y">Y</span>👆 Paso a paso</button>
+  </div>
+  <div class="fieldbox">
+    <div class="line"></div>
+    <div class="goal"></div>
+    <div class="keeper" id="keeper"></div>
+    <div class="ball" id="ball">⚽</div>
+    <div class="golazo" id="golazo">¡GOL!</div>
+  </div>
+</section>
+
+<!-- FINAL -->
+<section id="end" class="screen">
+  <div class="trophy">🏆</div>
+  <div class="final" id="finalText"></div>
+  <div class="stars" id="stars"></div>
+  <div class="row">
+    <button class="bigbtn" data-nav onclick="startMatch(state.level)"><span class="pad A">A</span>Otra vez</button>
+    <button class="bigbtn" data-nav style="background:var(--x)" onclick="goLevels()">Cambiar nivel</button>
+  </div>
+</section>
+
+<!-- PANEL -->
+<section id="panel" class="screen">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <h2>📊 Panel para el ayudante</h2>
+    <button class="pbtn" style="background:#555" onclick="show('title')">← Volver al juego (B)</button>
+  </div>
+  <div class="note">Todo se guarda solo en este navegador de este PC. No se envía a ningún sitio (salvo el audio del micrófono, que Chrome/Edge procesan con su servicio de voz para reconocer lo que dice).</div>
+  <h3>Resumen</h3>
+  <div class="kpis" id="kpis"></div>
+  <h3>Lo que más le cuesta</h3>
+  <div id="hard"></div>
+  <h3>Últimos partidos</h3>
+  <div id="recent"></div>
+  <h3>Ajustes</h3>
+  <p>Idioma del reconocimiento de voz:
+    <select id="lang" onchange="setLang(this.value)" style="font-size:16px">
+      <option value="es-ES">Español (España)</option>
+      <option value="es-MX">Español (México)</option>
+      <option value="es-US">Español (EE. UU.)</option>
+      <option value="es-CO">Español (Colombia)</option>
+      <option value="es-VE">Español (Venezuela)</option>
+      <option value="es-AR">Español (Argentina)</option>
+      <option value="es-CL">Español (Chile)</option>
+    </select></p>
+  <p><label><input type="checkbox" id="helperChk" onchange="setHelper(this.checked)"> Mostrar botón “✔ Lo leyó bien” para que el ayudante dé el gol cuando el micrófono no lo entiende (también funciona la tecla G).</label></p>
+  <p>
+    <button class="pbtn" onclick="exportData()">Descargar datos (JSON)</button>
+    <button class="pbtn" style="background:#b3261e" onclick="resetData()">Borrar todos los datos</button>
+  </p>
+</section>
+
+<div class="warn" id="warn"></div>
+
+<script>
+/* ===================== CONTENIDO ===================== */
+const SYLLABLES = ["ma","me","mi","mo","mu","pa","pe","pi","po","pu","sa","se","si","so","su","la","le","li","lo","lu",
+  "ta","te","ti","to","tu","na","ne","ni","no","nu","da","de","di","do","du"];
+const WORDS2 = [["ca","sa"],["me","sa"],["pa","to"],["ga","to"],["ma","no"],["so","pa"],["lu","na"],["pe","lo"],["bo","ca"],
+  ["de","do"],["bo","la"],["ma","má"],["pa","pá"],["ca","ma"],["ta","za"],["va","so"],["ra","na"],["lo","bo"],["co","pa"],
+  ["me","ta"],["pa","se"],["na","ve"],["li","ga"],["mo","to"],["ro","pa"],["ma","pa"],["fo","to"]];
+const WORDS3 = [["pe","lo","ta"],["za","pa","to"],["ca","mi","sa"],["to","ma","te"],["pa","lo","ma"],["co","mi","da"],
+  ["ca","mi","no"],["mi","nu","to"],["co","he","te"],["pe","pi","no"],["gu","sa","no"],["pi","ra","ta"],["ma","le","ta"],
+  ["pa","ta","ta"],["ba","na","na"],["sá","ba","do"]];
+const PER_MATCH = 8;
+const MAX_TRIES = 3;
+const PRAISE = ["¡Golazo!","¡Muy bien!","¡Excelente!","¡Qué crack!","¡Bien leído!","¡Eso es!"];
+const RETRY = ["¡Casi! Otra vez","¡Tú puedes! Otra vez","Inténtalo de nuevo"];
+
+/* ===================== DATOS (localStorage) ===================== */
+const KEY="goldeletras_v1";
+let DB = load();
+function load(){ try{ return JSON.parse(localStorage.getItem(KEY)) || fresh(); }catch(e){ return fresh(); } }
+function fresh(){ return {opens:[],matches:[],settings:{lang:"es-ES",helper:false}}; }
+function save(){ try{ localStorage.setItem(KEY,JSON.stringify(DB)); }catch(e){} }
+DB.opens.push(Date.now()); save();
+
+/* ===================== ESTADO ===================== */
+const state = {screen:"title",level:1,items:[],idx:0,goals:0,tries:0,busy:false,listening:false,match:null,itemLog:null};
+const $ = id=>document.getElementById(id);
+document.body.classList.toggle("helper-on",!!DB.settings.helper);
+
+function show(id){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id));
+  state.screen=id; focusIdx=0; updateFocus();
+}
+function goLevels(){ show("levels"); }
+
+/* ===================== VOZ: hablar ===================== */
+let esVoice=null;
+function pickVoice(){
+  const vs=speechSynthesis.getVoices().filter(v=>v.lang&&v.lang.toLowerCase().startsWith("es"));
+  const pref=DB.settings.lang.toLowerCase();
+  esVoice = vs.find(v=>v.lang.toLowerCase()===pref) || vs.find(v=>/google|microsoft/i.test(v.name)) || vs[0] || null;
+}
+if("speechSynthesis" in window){ pickVoice(); speechSynthesis.onvoiceschanged=pickVoice; }
+function speak(text,rate=0.8){
+  return new Promise(res=>{
+    if(!("speechSynthesis" in window)) return res();
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(text);
+    u.lang=esVoice?esVoice.lang:DB.settings.lang; if(esVoice) u.voice=esVoice; u.rate=rate;
+    let done=false; const fin=()=>{ if(!done){done=true;res();} };
+    u.onend=fin; u.onerror=fin; setTimeout(fin,4000);
+    speechSynthesis.speak(u);
+  });
+}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ===================== SONIDOS ===================== */
+let AC=null;
+function tone(freq,dur,type="triangle",vol=.25,delay=0){
+  try{
+    AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+delay;
+    o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+    o.connect(g).connect(AC.destination);o.start(t);o.stop(t+dur);
+  }catch(e){}
+}
+function crowd(){
+  try{
+    AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    const len=AC.sampleRate*1.6,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);
+    for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/len);
+    const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();
+    f.type="bandpass";f.frequency.value=900;f.Q.value=.6;g.gain.value=.35;s.buffer=buf;s.connect(f).connect(g).connect(AC.destination);s.start();
+  }catch(e){}
+}
+function sndGoal(){ [523,659,784,1047].forEach((f,i)=>tone(f,.25,"square",.12,i*.1)); crowd(); }
+function sndMiss(){ tone(330,.3,"sine",.2); tone(262,.4,"sine",.2,.2); }
+function sndClick(){ tone(880,.06,"square",.06); }
+
+/* ===================== PARTIDO ===================== */
+function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];} return a; }
+function pickItems(level){
+  // Prioriza lo que más le ha costado antes (máx. 3), el resto al azar
+  const pool = level===1 ? SYLLABLES.map(s=>[s]) : level===2 ? WORDS2 : WORDS3;
+  const hard = hardList().filter(h=>pool.some(p=>p.join("")===h.t)).slice(0,3).map(h=>pool.find(p=>p.join("")===h.t));
+  const rest = shuffle(pool.filter(p=>!hard.includes(p)));
+  return shuffle(hard.concat(rest.slice(0,PER_MATCH-hard.length)));
+}
+function startMatch(level){
+  state.level=level; state.items=pickItems(level); state.idx=0; state.goals=0;
+  state.match={start:Date.now(),end:Date.now(),level,items:[],done:false};
+  DB.matches.push(state.match); save();
+  show("play"); renderDots(); loadItem();
+  speak("¡Empieza el partido!",1);
+}
+function quitMatch(){ stopRec(); speechSynthesis.cancel(); state.busy=false; show("title"); }
+function renderDots(){
+  $("dots").innerHTML=state.items.map((_,i)=>{
+    const log=state.match.items[i]; let c="dot";
+    if(log) c+= log.ok?" ok":" miss"; else if(i===state.idx) c+=" now";
+    return `<div class="${c}"></div>`;}).join("");
+  $("score").textContent="⚽ Goles: "+state.goals;
+}
+function loadItem(){
+  const it=state.items[state.idx];
+  state.tries=0; state.busy=false;
+  state.itemLog={t:it.join(""),att:0,ok:false,first:false,help:0,listen:0,start:Date.now(),ms:0};
+  $("word").className="word"+(it.length>1?"":" joined");
+  $("word").innerHTML=it.map((s,i)=>`<span class="syl c${i%4}">${s}</span>`).join("");
+  $("heard").textContent=""; feedback("Lee la "+(it.length>1?"palabra":"sílaba")+" y pulsa ¡Leer!");
+  resetBall(); renderDots(); setBtns(true);
+}
+function feedback(t){ $("feedback").textContent=t; }
+function setBtns(on){ ["btnListen","btnRead","btnHelp"].forEach(id=>$(id).disabled=!on); }
+
+async function doListen(){
+  if(state.busy) return; sndClick(); state.itemLog.listen++;
+  state.busy=true; setBtns(false);
+  await speak(state.items[state.idx].join(""),0.75);
+  state.busy=false; setBtns(true);
+}
+async function doHelp(){
+  if(state.busy) return; sndClick(); state.itemLog.help++;
+  state.busy=true; setBtns(false);
+  const spans=[...$("word").children];
+  for(let i=0;i<spans.length;i++){
+    spans.forEach(s=>s.classList.remove("lit")); spans[i].classList.add("lit");
+    await speak(spans[i].textContent,0.7); await wait(250);
+  }
+  spans.forEach(s=>s.classList.add("lit"));
+  await speak(state.items[state.idx].join(""),0.75); await wait(300);
+  spans.forEach(s=>s.classList.remove("lit"));
+  feedback("Ahora tú. Pulsa ¡Leer!");
+  state.busy=false; setBtns(true);
+}
+
+/* ===================== RECONOCIMIENTO ===================== */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec=null;
+function warn(t,ms=6000){ const w=$("warn"); w.textContent=t; w.style.display="block"; clearTimeout(warn.t); warn.t=setTimeout(()=>w.style.display="none",ms); }
+function stopRec(){ try{rec&&rec.abort();}catch(e){} state.listening=false; $("btnRead").classList.remove("listening"); }
+
+function doRead(){
+  if(state.busy) return;
+  if(!SR){ warn("Este navegador no reconoce la voz. Usa Google Chrome o Microsoft Edge. Mientras, el ayudante puede dar el gol con la tecla G.",8000); return; }
+  speechSynthesis.cancel();
+  state.busy=true; setBtns(false); $("btnRead").disabled=false;
+  rec=new SR(); rec.lang=DB.settings.lang; rec.maxAlternatives=8; rec.interimResults=false; rec.continuous=false;
+  let got=false;
+  rec.onstart=()=>{ state.listening=true; $("btnRead").classList.add("listening"); feedback("🎤 ¡Ahora! Te escucho…"); tone(1200,.12,"sine",.2); };
+  rec.onresult=e=>{
+    got=true; const alts=[]; for(const r of e.results) for(const a of r) alts.push(a.transcript);
+    judge(alts);
+  };
+  rec.onerror=e=>{
+    if(e.error==="not-allowed"||e.error==="service-not-allowed") warn("Hay que permitir el micrófono: pulsa el candado junto a la dirección y elige Permitir.",9000);
+    else if(e.error==="network") warn("El reconocimiento de voz no está disponible aquí. Necesita internet y abrir el juego en Google Chrome, Edge o Safari (no en la app de Claude, Brave ni Arc).",10000);
+  };
+  rec.onend=()=>{
+    stopRec();
+    if(!got && state.screen==="play"){ feedback("No te escuché. Habla un poco más fuerte 🙂"); state.busy=false; setBtns(true); }
+  };
+  try{ rec.start(); }catch(e){ stopRec(); state.busy=false; setBtns(true); }
+}
+
+// Normalización fonética simple del español (b/v, c/z/s, qu/k, ll/y, h muda, tildes)
+function phon(s){
+  s=s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zñ ]/g," ");
+  s=s.replace(/h/g,"").replace(/v/g,"b").replace(/z/g,"s").replace(/c([ei])/g,"s$1").replace(/qu/g,"k").replace(/c/g,"k")
+     .replace(/ll/g,"y").replace(/g([ei])/g,"j$1").replace(/\s+/g," ").trim();
+  return s;
+}
+function lev(a,b){
+  const m=[...Array(b.length+1).keys()];
+  for(let i=1;i<=a.length;i++){ let p=m[0]; m[0]=i;
+    for(let j=1;j<=b.length;j++){ const t=m[j]; m[j]=Math.min(m[j]+1,m[j-1]+1,p+(a[i-1]===b[j-1]?0:1)); p=t; } }
+  return m[b.length];
+}
+function matches(target,alts){
+  const T=phon(target);
+  for(const a of alts){
+    const A=phon(a); if(!A) continue;
+    const words=A.split(" ");
+    if(A===T || words.includes(T)) return true;
+    if(A.replace(/ /g,"")===T) return true;                 // "pe lo ta" -> pelota
+    if(T.length<=2){ if(words.some(w=>w.startsWith(T))) return true; }   // sílaba: "ma" ~ "más", "mamá"
+    else { if(words.some(w=>lev(w,T)<=(T.length>=5?1:0))) return true; }
+  }
+  return false;
+}
+function judge(alts){
+  const it=state.items[state.idx], target=it.join("");
+  state.itemLog.att++; state.tries++;
+  $("heard").textContent="Oí: “"+alts[0]+"”";
+  if(matches(target,alts)) return scoreGoal();
+  if(state.tries>=MAX_TRIES) return keeperSaves();
+  sndMiss(); feedback(RETRY[Math.random()*RETRY.length|0]+" 💪"); keeperDance();
+  state.busy=false; setBtns(true);
+}
+function helperGoal(){
+  if(state.screen!=="play"||!state.itemLog||state.itemLog.done) return;
+  stopRec(); state.itemLog.att=Math.max(state.itemLog.att,state.tries+1); state.tries++; state.itemLog.helper=true; scoreGoal();
+}
+
+/* ===================== RESULTADOS ===================== */
+function resetBall(){ const b=$("ball"); b.classList.remove("kick"); b.style.left="4vw"; b.style.top="50%"; $("keeper").style.top="35%"; }
+function keeperDance(){ const k=$("keeper"); k.style.top=(Math.random()<.5?"15%":"55%"); setTimeout(()=>k.style.top="35%",500); }
+function confetti(){
+  const cols=["#ffde59","#2fb34a","#2f7de0","#e0453a","#fff"];
+  for(let i=0;i<40;i++){ const c=document.createElement("div"); c.className="confetti";
+    c.style.left=Math.random()*100+"vw"; c.style.background=cols[i%5]; c.style.animationDelay=(Math.random()*.5)+"s";
+    document.body.appendChild(c); setTimeout(()=>c.remove(),3000); }
+}
+async function scoreGoal(){
+  state.busy=true; setBtns(false); state.itemLog.done=true;
+  state.itemLog.ok=true; state.itemLog.first=state.tries===1; state.goals++;
+  logItem();
+  $("keeper").style.top=(Math.random()<.5?"5%":"62%");
+  const b=$("ball"); b.classList.add("kick"); b.style.left="91vw"; b.style.top=(30+Math.random()*40)+"%";
+  setTimeout(()=>{ sndGoal(); const g=$("golazo"); g.classList.remove("show"); void g.offsetWidth; g.classList.add("show"); confetti(); },650);
+  feedback(PRAISE[Math.random()*PRAISE.length|0]+" 🎉");
+  renderDots();
+  await wait(700); await speak(PRAISE[Math.random()*PRAISE.length|0],1); await wait(900);
+  next();
+}
+async function keeperSaves(){
+  state.busy=true; setBtns(false); state.itemLog.done=true; logItem(); renderDots();
+  const b=$("ball"); b.classList.add("kick"); b.style.left="80vw"; $("keeper").style.top="35%";
+  feedback("¡Buen intento! Escucha: 👂"); sndMiss();
+  await wait(600);
+  const spans=[...$("word").children]; spans.forEach(s=>s.classList.add("lit"));
+  await speak(state.items[state.idx].join(""),0.7); await wait(500);
+  feedback("¡La próxima entra! 💪"); await wait(1200);
+  next();
+}
+function logItem(){
+  state.itemLog.ms=Date.now()-state.itemLog.start;
+  const {start,done,...rest}=state.itemLog;
+  state.match.items[state.idx]=rest; state.match.end=Date.now(); save();
+}
+function next(){
+  state.idx++;
+  if(state.idx>=state.items.length) return endMatch();
+  loadItem();
+}
+function endMatch(){
+  state.match.done=true; state.match.end=Date.now(); save();
+  const g=state.goals,n=state.items.length;
+  $("finalText").textContent=`¡Metiste ${g} de ${n} goles!`;
+  const st=g>=n-1?3:g>=n/2?2:1;
+  $("stars").textContent="⭐".repeat(st)+"☆".repeat(3-st);
+  show("end"); confetti(); sndGoal();
+  speak(g>=n/2?`¡Partidazo! Metiste ${g} goles.`:`¡Buen partido! Metiste ${g} goles. ¡Sigue practicando!`,0.95);
+}
+
+/* ===================== PANEL ===================== */
+function hardList(){
+  const agg={};
+  for(const m of DB.matches) for(const it of (m.items||[])){ if(!it) continue;
+    const a=agg[it.t]||(agg[it.t]={t:it.t,seen:0,ok:0,first:0,att:0}); a.seen++; a.att+=it.att; if(it.ok)a.ok++; if(it.first)a.first++; }
+  return Object.values(agg).filter(a=>a.first<a.seen).sort((x,y)=>(x.first/x.seen)-(y.first/y.seen)||y.seen-x.seen);
+}
+function fmtMin(ms){ const m=ms/60000; return m<1?"menos de 1 min":Math.round(m)+" min"; }
+function openPanel(){
+  const ms=DB.matches, done=ms.filter(m=>m.done).length;
+  const items=ms.flatMap(m=>(m.items||[]).filter(Boolean));
+  const ok=items.filter(i=>i.ok).length, first=items.filter(i=>i.first).length;
+  const days=new Set(ms.map(m=>new Date(m.start).toDateString())).size;
+  const total=ms.reduce((s,m)=>s+(m.end-m.start),0);
+  const help=items.filter(i=>i.help>0).length;
+  const k=(t,v)=>`<div class="kpi">${t}<b>${v}</b></div>`;
+  $("kpis").innerHTML=k("Días que jugó",days)+k("Partidos empezados",ms.length)+k("Partidos terminados",done)+
+    k("Partidos dejados a medias",ms.length-done)+k("Tiempo total",fmtMin(total))+
+    k("Tiempo medio por partido",ms.length?fmtMin(total/ms.length):"–")+
+    k("Goles (aciertos)",items.length?`${ok}/${items.length}`:"–")+
+    k("Aciertos a la primera",items.length?Math.round(100*first/items.length)+"%":"–")+
+    k("Usó “Paso a paso”",items.length?Math.round(100*help/items.length)+"%":"–")+
+    k("Veces que abrió el juego",DB.opens.length);
+  const h=hardList().slice(0,10);
+  $("hard").innerHTML=h.length?`<table><tr><th>Sílaba/palabra</th><th>Veces</th><th>A la primera</th><th>Logradas</th><th>Intentos medios</th></tr>`+
+    h.map(a=>`<tr><td><b>${a.t}</b></td><td>${a.seen}</td><td>${a.first}</td><td>${a.ok}</td><td>${(a.att/a.seen).toFixed(1)}</td></tr>`).join("")+`</table>`:"<p>Aún no hay datos.</p>";
+  const r=ms.slice(-12).reverse();
+  $("recent").innerHTML=r.length?`<table><tr><th>Fecha y hora</th><th>Nivel</th><th>Goles</th><th>Duración</th><th>Terminó</th></tr>`+
+    r.map(m=>{const its=(m.items||[]).filter(Boolean);return `<tr><td>${new Date(m.start).toLocaleString("es")}</td><td>${m.level}</td><td>${its.filter(i=>i.ok).length}/${its.length}</td><td>${fmtMin(m.end-m.start)}</td><td>${m.done?"Sí":"No"}</td></tr>`}).join("")+`</table>`:"<p>Aún no hay partidos.</p>";
+  $("lang").value=DB.settings.lang; $("helperChk").checked=!!DB.settings.helper;
+  show("panel");
+}
+function setLang(v){ DB.settings.lang=v; save(); pickVoice(); }
+function setHelper(v){ DB.settings.helper=v; save(); document.body.classList.toggle("helper-on",v); }
+function exportData(){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(DB,null,2)],{type:"application/json"}));
+  a.download="gol-de-letras-datos-"+new Date().toISOString().slice(0,10)+".json"; a.click();
+}
+function resetData(){ if(confirm("¿Borrar todos los datos de juego?")){ DB=fresh(); save(); openPanel(); } }
+
+/* ===================== NAVEGACIÓN: mando, teclado ===================== */
+let focusIdx=0;
+function navItems(){ return [...document.querySelectorAll(`#${state.screen} [data-nav]`)].filter(b=>!b.disabled); }
+function updateFocus(){
+  document.querySelectorAll("button.focus").forEach(b=>b.classList.remove("focus"));
+  const it=navItems(); if(it.length){ focusIdx=(focusIdx+it.length)%it.length; it[focusIdx].classList.add("focus"); }
+}
+function press(btn){
+  const s=state.screen;
+  if(s==="play"){
+    if(btn==="A") doRead(); else if(btn==="X") doListen(); else if(btn==="Y") doHelp(); else if(btn==="B") quitMatch();
+    return;
+  }
+  if(s==="panel"){ if(btn==="B") show("title"); return; }
+  if(btn==="A"){ const it=navItems(); if(it[focusIdx]){ sndClick(); it[focusIdx].click(); } }
+  else if(btn==="B"){ if(s==="levels"||s==="end") show("title"); }
+  else if(btn==="next"){ focusIdx++; updateFocus(); sndClick(); }
+  else if(btn==="prev"){ focusIdx--; updateFocus(); sndClick(); }
+}
+document.addEventListener("keydown",e=>{
+  if(e.target.tagName==="SELECT"||e.target.tagName==="INPUT") return;
+  const k=e.key.toLowerCase();
+  if(k==="g"&&state.screen==="play"){ helperGoal(); return; }
+  const map={" ":"A","enter":"A","a":"A","escape":"B","b":"B","x":"X","y":"Y","arrowright":"next","arrowdown":"next","arrowleft":"prev","arrowup":"prev","tab":"next"};
+  if(map[k]){ e.preventDefault(); press(map[k]); }
+});
+document.addEventListener("mousemove",()=>{},{passive:true});
+
+// Mando de Xbox (Gamepad API): A=0 B=1 X=2 Y=3, cruceta 12-15, Start=9
+const prevPad={}; let axisLock=0;
+function pollPads(){
+  const pads=navigator.getGamepads?navigator.getGamepads():[];
+  for(const p of pads){ if(!p) continue;
+    const m={0:"A",1:"B",2:"X",3:"Y",9:"A",12:"prev",13:"next",14:"prev",15:"next"};
+    for(const i in m){ const on=p.buttons[i]&&p.buttons[i].pressed, key=p.index+":"+i;
+      if(on&&!prevPad[key]) press(m[i]); prevPad[key]=on; }
+    const ax=Math.abs(p.axes[0])>Math.abs(p.axes[1])?p.axes[0]:p.axes[1];
+    if(Math.abs(ax)>.6){ if(Date.now()>axisLock){ press(ax>0?"next":"prev"); axisLock=Date.now()+350; } } else axisLock=0;
+  }
+  requestAnimationFrame(pollPads);
+}
+window.addEventListener("gamepadconnected",()=>warn("🎮 ¡Mando conectado!",2500));
+requestAnimationFrame(pollPads);
+updateFocus();
+</script>
+</body>
+</html>
