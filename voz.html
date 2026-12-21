@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laboratorio de voz · Gol de Letras</title>
+<style>
+  :root{--bg:#0b3d1e;--panel:#12502a;--panel2:#0f4523;--a:#2fb34a;--b:#e0453a;--x:#2f7de0;--y:#f2c12e;--ink:#1b1b1b;--card:#fffdf6}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:#fff;font-family:"Trebuchet MS","Segoe UI",Arial,sans-serif}
+  body{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+  header{display:flex;align-items:center;gap:12px;padding:8px 14px;background:#08301a;flex:none}
+  header h1{font-size:20px;margin:0 12px 0 0;white-space:nowrap}
+  .tab{background:#2b5a3c;border:none;color:#fff;font:inherit;font-weight:bold;padding:8px 14px;border-radius:10px;cursor:pointer}
+  .tab.on{background:var(--y);color:#222}
+  header .sp{flex:1}
+  select,input,textarea{font:inherit;border-radius:8px;border:none;padding:5px 8px}
+  main{flex:1;display:flex;min-height:0}
+  #left{width:300px;flex:none;background:var(--panel2);padding:10px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+  #center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:10px 16px;min-width:0;overflow:auto}
+  .lbl{font-size:13px;opacity:.85;margin-top:4px}
+  .chips{display:flex;flex-wrap:wrap;gap:5px}
+  .chip{background:#2b5a3c;border:2px solid transparent;color:#fff;padding:4px 8px;border-radius:14px;cursor:pointer;font-size:15px}
+  .chip .n{display:inline-block;min-width:18px;margin-left:4px;padding:0 4px;border-radius:8px;background:#0006;font-size:12px;text-align:center}
+  .chip.ok .n{background:var(--a)} .chip.part .n{background:#b8860b}
+  .chip.sel{border-color:var(--y)}
+  #word{font-size:min(16vh,130px);font-weight:bold;background:var(--card);color:var(--ink);border-radius:24px;padding:1vh 4vw;margin:6px 0 10px;min-width:40%;text-align:center;letter-spacing:3px}
+  #mic{width:150px;height:150px;border-radius:50%;border:none;background:var(--a);color:#fff;font-size:60px;cursor:pointer;position:relative;box-shadow:0 6px 0 #0006;flex:none}
+  #mic.listen{background:var(--x)} #mic.speak{background:var(--b)} #mic:disabled{opacity:.5}
+  #ring{position:absolute;inset:-6px;border-radius:50%;border:6px solid #fff8;transform:scale(1);pointer-events:none;transition:transform .06s}
+  #status{font-size:22px;margin:10px 0 4px;min-height:30px;text-align:center}
+  canvas{background:#05200f;border-radius:10px;width:100%;max-width:760px;height:90px}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;margin:8px 0}
+  .btn{border:none;border-radius:12px;font:inherit;font-weight:bold;color:#fff;padding:10px 18px;cursor:pointer;font-size:18px;box-shadow:0 4px 0 #0006}
+  .btn.a{background:var(--a)} .btn.b{background:var(--b)} .btn.x{background:var(--x)} .btn.y{background:var(--y);color:#222} .btn.g{background:#3a5a45}
+  .btn:disabled{opacity:.4;cursor:default}
+  .small{font-size:14px;padding:6px 10px}
+  #result{width:100%;max-width:760px}
+  .bar{display:flex;align-items:center;gap:8px;margin:3px 0;font-size:16px}
+  .bar .w{width:110px;text-align:right}
+  .bar .t{flex:1;height:18px;background:#0004;border-radius:6px;overflow:hidden}
+  .bar .t i{display:block;height:100%;background:var(--x)}
+  .bar.target .w{color:var(--y);font-weight:bold}
+  .bar.best .t i{background:var(--a)}
+  .verdict{font-size:26px;font-weight:bold;text-align:center;margin:6px 0}
+  .hint{font-size:13px;opacity:.8;line-height:1.35}
+  #err{display:none;background:var(--b);padding:10px 14px;border-radius:10px;margin:6px 0;max-width:760px;font-size:16px}
+  table{border-collapse:collapse;font-size:15px} td,th{padding:3px 8px;border-bottom:1px solid #fff2;text-align:left}
+  .hide{display:none!important}
+  .meterline{display:flex;gap:6px;align-items:center;font-size:13px}
+  textarea{width:100%;height:70px;resize:vertical}
+  .samples{display:flex;flex-wrap:wrap;gap:4px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎤 Laboratorio de voz</h1>
+  <button class="tab on" data-tab="grabar">1 · Grabar muestras</button>
+  <button class="tab" data-tab="probar">2 · Probar</button>
+  <button class="tab" data-tab="datos">3 · Datos</button>
+  <span class="sp"></span>
+  <label class="meterline">Micrófono <select id="dev"><option value="">(predeterminado)</option></select></label>
+</header>
+<main>
+  <section id="left">
+    <div class="lbl">Palabras</div>
+    <select id="set">
+      <option value="w2">Palabras de 2 sílabas</option>
+      <option value="w3">Palabras de 3 sílabas</option>
+      <option value="syl">Sílabas</option>
+      <option value="custom">Mis palabras</option>
+    </select>
+    <textarea id="custom" class="hide" placeholder="Escribe palabras separadas por comas: casa, gato, Messi, gol"></textarea>
+    <div class="chips" id="chips"></div>
+    <div class="hint" id="lefthint"></div>
+    <div class="lbl" style="margin-top:10px">Ajustes de escucha</div>
+    <label class="hint">Espera para empezar a hablar: <b id="waitv"></b>
+      <input type="range" id="wait" min="5" max="60" step="5" value="30" style="width:100%"></label>
+    <label class="hint">Silencio que cierra la respuesta: <b id="silv"></b>
+      <input type="range" id="sil" min="0.6" max="5" step="0.2" value="2" style="width:100%"></label>
+    <label class="hint">Duración máxima hablando: <b id="maxv"></b>
+      <input type="range" id="max" min="3" max="20" step="1" value="10" style="width:100%"></label>
+    <div class="hint">Puedes cortar en cualquier momento pulsando otra vez el micrófono (o la barra espaciadora).</div>
+  </section>
+
+  <section id="center">
+    <div id="err"></div>
+    <div id="word">casa</div>
+    <div class="row">
+      <button class="btn g small" id="say" title="La computadora dice la palabra">🔊 Escuchar modelo</button>
+    </div>
+    <button id="mic" title="Barra espaciadora"><span>🎤</span><div id="ring"></div></button>
+    <div id="status">Pulsa el micrófono (o la barra espaciadora) y di la palabra</div>
+    <canvas id="wave" width="1520" height="180"></canvas>
+
+    <!-- GRABAR -->
+    <div id="p-grabar" class="row">
+      <button class="btn g" id="play" disabled>▶ Oír su grabación</button>
+      <button class="btn a" id="keep" disabled>✔ Guardar (Enter)</button>
+      <button class="btn b" id="drop" disabled>✖ Descartar</button>
+    </div>
+    <div id="p-grabar2" class="hint" style="max-width:760px">
+      Graba <b>3 muestras</b> de cada palabra tal como él la dice cuando la lee bien (para él). No hace falta que suene "perfecto": el sistema aprende <i>su</i> forma de decirla. Guarda solo las que tú darías por buenas.
+      <div class="samples" id="samples" style="margin-top:6px"></div>
+    </div>
+
+    <!-- PROBAR -->
+    <div id="p-probar" class="hide" style="width:100%;display:flex;flex-direction:column;align-items:center">
+      <div class="row">
+        <button class="btn x" id="next">Otra palabra al azar</button>
+        <button class="btn g" id="play2" disabled>▶ Oír lo que dijo</button>
+      </div>
+      <div class="verdict" id="verdict"></div>
+      <div id="result"></div>
+      <div class="row hide" id="judge">
+        <span>¿Lo dijo bien?</span>
+        <button class="btn a small" id="jyes">Sí, era correcto</button>
+        <button class="btn b small" id="jno">No</button>
+        <button class="btn g small" id="jadd">Sí, y guárdala como muestra</button>
+      </div>
+    </div>
+
+    <!-- DATOS -->
+    <div id="p-datos" class="hide" style="width:100%;max-width:900px">
+      <h3>Resumen</h3>
+      <div id="summary"></div>
+      <h3>Exportar / importar</h3>
+      <div class="hint">El archivo exportado contiene las grabaciones (audio) y los resultados de las pruebas. Si me lo pasas, puedo analizar su pronunciación y ajustar el reconocedor.</div>
+      <div class="row" style="justify-content:flex-start">
+        <button class="btn x small" id="exp">⬇ Exportar todo</button>
+        <label class="btn g small">⬆ Importar<input type="file" id="imp" accept=".json" class="hide"></label>
+        <button class="btn b small" id="wipe">Borrar todo</button>
+      </div>
+      <h3>Pruebas recientes</h3>
+      <div id="tests"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ===================== Palabras (mismas que el juego) ===================== */
+const SYLLABLES = ["ma","me","mi","mo","mu","pa","pe","pi","po","pu","sa","se","si","so","su","la","le","li","lo","lu",
+  "ta","te","ti","to","tu","na","ne","ni","no","nu","da","de","di","do","du"];
+const WORDS2 = ["casa","mesa","pato","gato","mano","sopa","luna","pelo","boca","dedo","bola","mamá","papá","cama","taza",
+  "vaso","rana","lobo","copa","meta","pase","nave","liga","moto","ropa","mapa","foto"];
+const WORDS3 = ["pelota","zapato","camisa","tomate","paloma","comida","camino","minuto","cohete","pepino","gusano","pirata",
+  "maleta","patata","banana","sábado"];
+const SR16 = 16000;
+const $ = id => document.getElementById(id);
+const state = { tab:"grabar", word:null, rec:null, recording:false, lastTest:null };
+
+/* ===================== Almacenamiento (IndexedDB) ===================== */
+let db;
+function openDB(){ return new Promise((res,rej)=>{
+  const r = indexedDB.open("goldeletras_voz",1);
+  r.onupgradeneeded = () => { const d=r.result;
+    d.createObjectStore("samples",{keyPath:"id",autoIncrement:true});
+    d.createObjectStore("tests",{keyPath:"id",autoIncrement:true}); };
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+});}
+function tx(store,mode,fn){ return new Promise((res,rej)=>{ const t=db.transaction(store,mode); const s=t.objectStore(store);
+  const out=fn(s); t.oncomplete=()=>res(out&&out.result!==undefined?out.result:out); t.onerror=()=>rej(t.error); });}
+const getAll = store => tx(store,"readonly",s=>s.getAll());
+const put = (store,obj) => tx(store,"readwrite",s=>s.put(obj));
+const del = (store,id) => tx(store,"readwrite",s=>s.delete(id));
+const clear = store => tx(store,"readwrite",s=>s.clear());
+
+let SAMPLES = [];            // {id, word, pcm:Int16Array(16k), date, feat(cached)}
+async function loadSamples(){ SAMPLES = await getAll("samples"); SAMPLES.forEach(s=>{ s.pcm=new Int16Array(s.pcm); }); }
+function featOf(s){ if(!s.feat) s.feat = mfcc(squeeze(i16f(s.pcm))); return s.feat; }
+const i16f = a => { const f=new Float32Array(a.length); for(let i=0;i<a.length;i++) f[i]=a[i]/32768; return f; };
+const f16i = a => { const o=new Int16Array(a.length); for(let i=0;i<a.length;i++) o[i]=Math.max(-32768,Math.min(32767,Math.round(a[i]*32767))); return o; };
+
+/* ===================== Micrófono ===================== */
+let AC, stream, srcNode, proc, analyser;
+const LISTEN = { noiseDb:-60, phase:"idle" };
+async function ensureMic(){
+  if(stream) return true;
+  showErr("");
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    showErr("Este navegador no deja usar el micrófono desde esta página. Ábrela desde https://mvelosop.github.io/gol-de-letras/voz.html en Chrome o Edge."); return false; }
+  try{
+    const devId = $("dev").value;
+    stream = await navigator.mediaDevices.getUserMedia({audio:{
+      deviceId: devId?{exact:devId}:undefined, channelCount:1,
+      echoCancellation:false, noiseSuppression:false, autoGainControl:true }});
+  }catch(e){ showErr(micErrorText(e)); return false; }
+  AC = AC || new (window.AudioContext||window.webkitAudioContext)();
+  if(AC.state==="suspended") await AC.resume();
+  srcNode = AC.createMediaStreamSource(stream);
+  analyser = AC.createAnalyser(); analyser.fftSize = 2048;
+  proc = AC.createScriptProcessor(2048,1,1);
+  srcNode.connect(analyser); srcNode.connect(proc); proc.connect(AC.destination);
+  proc.onaudioprocess = onAudio;
+  fillDevices();
+  return true;
+}
+function micErrorText(e){
+  const n = e && e.name;
+  if(n==="NotAllowedError"||n==="SecurityError") return "El navegador no tiene permiso para usar el micrófono. Pulsa el candado 🔒 a la izquierda de la dirección, pon Micrófono en «Permitir» y recarga la página. En Windows revisa también Configuración › Privacidad › Micrófono (permitir a las aplicaciones de escritorio).";
+  if(n==="NotFoundError"||n==="OverconstrainedError") return "No encuentro ningún micrófono. Conéctalo (o elige otro en la lista de arriba a la derecha) y vuelve a intentarlo.";
+  if(n==="NotReadableError") return "El micrófono está ocupado por otra aplicación (Teams, Zoom, Xbox app, Discord…). Ciérrala y vuelve a intentarlo.";
+  return "No se pudo abrir el micrófono: "+(n||"")+" "+(e&&e.message||e);
+}
+async function fillDevices(){
+  try{ const ds = (await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="audioinput");
+    const sel=$("dev"), cur=sel.value; sel.innerHTML='<option value="">(predeterminado)</option>';
+    ds.forEach((d,i)=>{ const o=document.createElement("option"); o.value=d.deviceId; o.textContent=d.label||("Micrófono "+(i+1)); sel.appendChild(o); });
+    sel.value=cur; }catch(e){}
+}
+$("dev").onchange = () => { if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; try{proc.disconnect();srcNode.disconnect();}catch(e){} } ensureMic(); };
+
+/* Escucha con detección de voz y tiempos generosos.
+   Fases: waiting (esperando que empiece) -> speaking (habla, con pausas) -> done */
+let chunks=[], preroll=[], noiseHist=[], speechStart=0, lastVoice=0, waitStart=0, voicedMs=0;
+function onAudio(ev){
+  const x = ev.inputBuffer.getChannelData(0);
+  let e=0; for(let i=0;i<x.length;i++) e+=x[i]*x[i];
+  const db = 10*Math.log10(e/x.length+1e-12);
+  const ms = x.length/AC.sampleRate*1000;
+  drawLevel(db);
+  if(!state.recording){
+    noiseHist.push(db); if(noiseHist.length>60) noiseHist.shift();   // ~2.5 s de ruido de fondo
+    return;
+  }
+  const copy = new Float32Array(x);
+  const thr = Math.max(LISTEN.noiseDb+12, -52);
+  const voice = db > thr;
+  const now = performance.now();
+  if(LISTEN.phase==="waiting"){
+    preroll.push(copy); if(preroll.length>8) preroll.shift();        // ~0.35 s antes de la voz
+    if(voice){ voicedMs+=ms; if(voicedMs>=90){ LISTEN.phase="speaking"; speechStart=now; lastVoice=now; chunks=preroll.slice(); preroll=[]; setMicLook("speak"); status("Te escucho… tómate tu tiempo"); } }
+    else voicedMs=Math.max(0,voicedMs-ms/2);
+    if(now-waitStart > +$("wait").value*1000){ stopListening("timeout"); }
+  } else if(LISTEN.phase==="speaking"){
+    chunks.push(copy);
+    if(voice) lastVoice=now;
+    if(now-lastVoice > +$("sil").value*1000) stopListening("silence");
+    else if(now-speechStart > +$("max").value*1000) stopListening("max");
+  }
+}
+function noiseFloor(){ if(!noiseHist.length) return -60; const s=noiseHist.slice().sort((a,b)=>a-b); return s[Math.floor(s.length*0.3)]; }
+
+let listenResolve=null;
+async function listen(){
+  if(!(await ensureMic())) return null;
+  if(!noiseHist.length){ status("Midiendo el ruido de la habitación…"); await new Promise(r=>setTimeout(r,700)); }
+  LISTEN.noiseDb = noiseFloor(); LISTEN.phase="waiting";
+  chunks=[]; preroll=[]; voicedMs=0; waitStart=performance.now();
+  state.recording=true; setMicLook("listen");
+  status("Te escucho. Di la palabra cuando quieras");
+  return new Promise(r=>listenResolve=r);
+}
+async function stopListening(reason){
+  if(!state.recording) return;
+  state.recording=false; setMicLook("");
+  const had = LISTEN.phase==="speaking"; LISTEN.phase="idle";
+  const res = listenResolve; listenResolve=null;
+  if(!had){ status(reason==="timeout"?"No he oído nada. Pulsa el micrófono para intentarlo otra vez":"Parado"); res&&res(null); return; }
+  const n = chunks.reduce((a,c)=>a+c.length,0), all=new Float32Array(n); let o=0; chunks.forEach(c=>{all.set(c,o);o+=c.length;});
+  const pcm = trim(await resample(all, AC.sampleRate));
+  res && res(pcm.length > SR16*0.15 ? pcm : null);
+}
+async function resample(x, sr){
+  if(sr===SR16) return x;
+  const oc = new OfflineAudioContext(1, Math.ceil(x.length*SR16/sr), SR16);
+  const b = oc.createBuffer(1, x.length, sr); b.copyToChannel(x,0);
+  const s = oc.createBufferSource(); s.buffer=b; s.connect(oc.destination); s.start();
+  return (await oc.startRendering()).getChannelData(0).slice();
+}
+/* Recorta silencio al principio y al final (con margen) y normaliza volumen */
+function trim(x){
+  const F=160, n=Math.floor(x.length/F); if(n<5) return x;
+  const en=new Float32Array(n); for(let i=0;i<n;i++){ let e=0; for(let j=0;j<F;j++){const v=x[i*F+j]; e+=v*v;} en[i]=10*Math.log10(e/F+1e-12); }
+  const sorted=Array.from(en).sort((a,b)=>a-b), floor=sorted[Math.floor(n*0.1)], peak=sorted[n-1];
+  const thr = Math.max(floor+10, peak-35);
+  let a=0; while(a<n&&en[a]<thr) a++; let b=n-1; while(b>a&&en[b]<thr) b--;
+  a=Math.max(0,a-8); b=Math.min(n-1,b+12);
+  const y=x.slice(a*F,(b+1)*F); let m=0; for(const v of y) m=Math.max(m,Math.abs(v));
+  if(m>0){ const g=0.9/m; for(let i=0;i<y.length;i++) y[i]*=g; }
+  return y;
+}
+
+/* Acorta las pausas internas (lee sílaba a sílaba): cada silencio queda en 0,12 s como máximo */
+function squeeze(x){
+  const F=160, n=Math.floor(x.length/F); if(n<5) return x;
+  const en=new Float32Array(n); for(let i=0;i<n;i++){ let e=0; for(let j=0;j<F;j++){const v=x[i*F+j]; e+=v*v;} en[i]=10*Math.log10(e/F+1e-12); }
+  const peak=Math.max(...en), thr=peak-30, out=[]; let run=0;
+  for(let i=0;i<n;i++){ if(en[i]<thr){ run++; if(run>12) continue; } else run=0; out.push(x.subarray(i*F,(i+1)*F)); }
+  const y=new Float32Array(out.length*F); out.forEach((c,i)=>y.set(c,i*F)); return y;
+}
+/* ===================== Rasgos acústicos: MFCC + deltas ===================== */
+const FR=400, HOP=240, NFFT=512, NMEL=26, NCEP=13;
+const HAMM = Float32Array.from({length:FR},(_,i)=>0.54-0.46*Math.cos(2*Math.PI*i/(FR-1)));
+const MEL = (()=>{ const m2h=m=>700*(Math.pow(10,m/2595)-1), h2m=h=>2595*Math.log10(1+h/700);
+  const lo=h2m(80), hi=h2m(7600), pts=[]; for(let i=0;i<NMEL+2;i++) pts.push(Math.floor((NFFT+1)*m2h(lo+(hi-lo)*i/(NMEL+1))/SR16));
+  const f=[]; for(let m=1;m<=NMEL;m++){ const w=new Float32Array(NFFT/2+1);
+    for(let k=pts[m-1];k<pts[m];k++) w[k]=(k-pts[m-1])/(pts[m]-pts[m-1]||1);
+    for(let k=pts[m];k<=pts[m+1];k++) w[k]=(pts[m+1]-k)/(pts[m+1]-pts[m]||1); f.push(w);} return f; })();
+const DCT = Array.from({length:NCEP},(_,c)=>Float32Array.from({length:NMEL},(_,m)=>Math.cos(Math.PI*c*(m+0.5)/NMEL)));
+function fft(re,im){ const n=re.length;
+  for(let i=1,j=0;i<n;i++){ let b=n>>1; for(;j&b;b>>=1) j^=b; j^=b; if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]];} }
+  for(let len=2;len<=n;len<<=1){ const a=-2*Math.PI/len, wr=Math.cos(a), wi=Math.sin(a);
+    for(let i=0;i<n;i+=len){ let cr=1,ci=0; for(let j=0;j<len/2;j++){ const p=i+j,q=p+len/2;
+      const tr=re[q]*cr-im[q]*ci, ti=re[q]*ci+im[q]*cr; re[q]=re[p]-tr; im[q]=im[p]-ti; re[p]+=tr; im[p]+=ti;
+      const t=cr*wr-ci*wi; ci=cr*wi+ci*wr; cr=t; } } } }
+function mfcc(x){
+  const y=new Float32Array(x.length); y[0]=x[0]; for(let i=1;i<x.length;i++) y[i]=x[i]-0.97*x[i-1];
+  const frames=[]; const re=new Float32Array(NFFT), im=new Float32Array(NFFT);
+  for(let s=0;s+FR<=y.length;s+=HOP){
+    re.fill(0); im.fill(0); for(let i=0;i<FR;i++) re[i]=y[s+i]*HAMM[i];
+    fft(re,im);
+    const mel=new Float32Array(NMEL);
+    for(let m=0;m<NMEL;m++){ let e=0; const w=MEL[m]; for(let k=0;k<=NFFT/2;k++) if(w[k]) e+=w[k]*(re[k]*re[k]+im[k]*im[k]); mel[m]=Math.log(e+1e-8); }
+    const c=new Float32Array(NCEP-1); for(let k=1;k<NCEP;k++){ let v=0; for(let m=0;m<NMEL;m++) v+=mel[m]*DCT[k][m]; c[k-1]=v; }
+    frames.push(c);
+  }
+  const T=frames.length, D=NCEP-1; if(!T) return [];
+  // normalización por locución (media y varianza)
+  for(let d=0;d<D;d++){ let mu=0; for(const f of frames) mu+=f[d]; mu/=T; let v=0; for(const f of frames) v+=(f[d]-mu)**2; const sd=Math.sqrt(v/T)+1e-6; for(const f of frames) f[d]=(f[d]-mu)/sd; }
+  // deltas
+  return frames.map((f,t)=>{ const o=new Float32Array(2*D); o.set(f);
+    const a=frames[Math.max(0,t-2)], b=frames[Math.max(0,t-1)], c=frames[Math.min(T-1,t+1)], e=frames[Math.min(T-1,t+2)];
+    for(let d=0;d<D;d++) o[D+d]=((c[d]-b[d])+2*(e[d]-a[d]))/10; return o; });
+}
+/* DTW: compara dos secuencias admitiendo que una sea mucho más lenta que la otra */
+function dtw(A,B){
+  const n=A.length, m=B.length; if(!n||!m) return Infinity;
+  const D=A[0].length; let prev=new Float64Array(m+1).fill(Infinity), cur=new Float64Array(m+1);
+  prev[0]=0; const pl=new Float64Array(m+1), cl=new Float64Array(m+1);   // longitud del camino
+  for(let i=1;i<=n;i++){ cur[0]=Infinity; const a=A[i-1];
+    for(let j=1;j<=m;j++){ const b=B[j-1]; let d=0; for(let k=0;k<D;k++){const t=a[k]-b[k]; d+=t*t;} d=Math.sqrt(d);
+      let best=prev[j-1], L=pl[j-1];
+      if(prev[j]<best){best=prev[j];L=pl[j];} if(cur[j-1]<best){best=cur[j-1];L=cl[j-1];}
+      cur[j]=best+d; cl[j]=L+1; }
+    [prev,cur]=[cur,prev]; pl.set(cl); }
+  return prev[m]/pl[m];
+}
+/* Sílabas aproximadas: picos de energía en la banda de las vocales */
+function syllables(x){
+  const F=160, n=Math.floor(x.length/F), en=[]; for(let i=0;i<n;i++){ let e=0; for(let j=0;j<F;j++){const v=x[i*F+j]; e+=v*v;} en.push(Math.sqrt(e/F)); }
+  const sm=en.map((_,i)=>{ let s=0,c=0; for(let k=-4;k<=4;k++){ const v=en[i+k]; if(v!==undefined){s+=v;c++;} } return s/c; });
+  const mx=Math.max(...sm,1e-9); let count=0, up=false, lastMin=mx;
+  for(let i=1;i<sm.length;i++){ const v=sm[i]/mx;
+    if(!up && v>0.3 && v-lastMin>0.15){ up=true; count++; }
+    if(up && v<0.7*Math.max(...sm.slice(Math.max(0,i-15),i))/mx && v<0.5){ up=false; lastMin=v; }
+    if(!up) lastMin=Math.min(lastMin,v); }
+  return count;
+}
+
+/* ===================== Reconocimiento acotado ===================== */
+function recognize(pcm, candidates){
+  const f = mfcc(squeeze(pcm)), scores=[];
+  for(const w of candidates){
+    const ss = SAMPLES.filter(s=>s.word===w); if(!ss.length) continue;
+    const ds = ss.map(s=>dtw(f,featOf(s))).sort((a,b)=>a-b);
+    scores.push({word:w, d: ds.length>1 ? (ds[0]*0.65+ds[1]*0.35) : ds[0], n:ss.length});
+  }
+  scores.sort((a,b)=>a.d-b.d);
+  return scores;
+}
+
+/* ===================== Interfaz ===================== */
+function status(t){ $("status").textContent=t; }
+function showErr(t){ const e=$("err"); e.textContent=t; e.style.display=t?"block":"none"; }
+function setMicLook(c){ const m=$("mic"); m.classList.remove("listen","speak"); if(c) m.classList.add(c); m.firstChild.textContent = c?"⏹":"🎤"; }
+let lvl=-90;
+function drawLevel(db){ lvl = Math.max(db, lvl-3); const s=1+Math.max(0,Math.min(1,(lvl+60)/45))*0.35; $("ring").style.transform=`scale(${s})`; }
+function drawWave(x){
+  const c=$("wave"), g=c.getContext("2d"); g.clearRect(0,0,c.width,c.height);
+  if(!x||!x.length) return; g.strokeStyle="#7CFC9A"; g.lineWidth=2; g.beginPath();
+  const W=c.width,H=c.height,step=x.length/W;
+  for(let i=0;i<W;i++){ let mn=1,mx=-1; for(let j=Math.floor(i*step);j<Math.floor((i+1)*step);j++){ const v=x[j]; if(v<mn)mn=v; if(v>mx)mx=v; }
+    if(mn>mx){mn=mx=0;} g.moveTo(i,H/2-mx*H/2); g.lineTo(i,H/2-mn*H/2); }
+  g.stroke();
+  g.fillStyle="#fff9"; g.font="22px sans-serif"; g.fillText((x.length/SR16).toFixed(1)+" s",10,26);
+}
+let player;
+function play(pcm){ if(!pcm) return; AC = AC || new (window.AudioContext||window.webkitAudioContext)();
+  const b=AC.createBuffer(1,pcm.length,SR16); b.copyToChannel(pcm instanceof Float32Array?pcm:i16f(pcm),0);
+  try{player&&player.stop();}catch(e){} player=AC.createBufferSource(); player.buffer=b; player.connect(AC.destination); player.start(); }
+function sayModel(){ const u=new SpeechSynthesisUtterance(state.word); u.lang="es-ES"; u.rate=0.75;
+  const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.startsWith("es-ES"))||speechSynthesis.getVoices().find(v=>v.lang&&v.lang.startsWith("es")); if(v) u.voice=v;
+  speechSynthesis.cancel(); speechSynthesis.speak(u); }
+
+function words(){
+  const s=$("set").value;
+  if(s==="w2") return WORDS2; if(s==="w3") return WORDS3; if(s==="syl") return SYLLABLES;
+  return $("custom").value.split(/[,;\n]+/).map(w=>w.trim().toLowerCase()).filter(Boolean);
+}
+function count(w){ return SAMPLES.filter(s=>s.word===w).length; }
+function renderChips(){
+  const box=$("chips"); box.innerHTML="";
+  for(const w of words()){ const n=count(w); const b=document.createElement("button");
+    b.className="chip"+(n>=3?" ok":n?" part":"")+(w===state.word?" sel":""); b.innerHTML=`${w}<span class="n">${n}</span>`;
+    b.onclick=()=>selectWord(w); box.appendChild(b); }
+  const ready=words().filter(w=>count(w)>0).length;
+  $("lefthint").innerHTML = state.tab==="probar"
+    ? `Se prueba entre las <b>${ready}</b> palabras que tienen muestras. Hacen falta al menos 2.`
+    : `El número es cuántas muestras tiene cada palabra. Verde = 3 o más.`;
+}
+function renderSamples(){
+  const box=$("samples"); box.innerHTML="";
+  SAMPLES.filter(s=>s.word===state.word).forEach((s,i)=>{ const b=document.createElement("span");
+    b.innerHTML=`<button class="btn g small">▶ ${i+1}</button><button class="btn b small" title="Borrar">✖</button>`;
+    b.children[0].onclick=()=>{ play(s.pcm); drawWave(i16f(s.pcm)); };
+    b.children[1].onclick=async()=>{ await del("samples",s.id); SAMPLES=SAMPLES.filter(z=>z!==s); renderSamples(); renderChips(); };
+    box.appendChild(b); });
+}
+function selectWord(w){ state.word=w; $("word").textContent=w; state.rec=null; ["play","keep","drop"].forEach(id=>$(id).disabled=true);
+  $("verdict").textContent=""; $("result").innerHTML=""; $("judge").classList.add("hide"); $("play2").disabled=true;
+  drawWave(null); renderChips(); renderSamples(); status("Pulsa el micrófono (o la barra espaciadora) y di la palabra"); }
+
+async function micPressed(){
+  if(state.recording){ stopListening("manual"); return; }
+  if(!state.word) return;
+  if(state.tab==="probar" && words().filter(w=>count(w)>0).length<2){ status("Primero graba muestras de al menos 2 palabras"); return; }
+  const pcm = await listen(); if(!pcm) return;
+  drawWave(pcm);
+  if(state.tab==="grabar"){
+    state.rec=pcm; ["play","keep","drop"].forEach(id=>$(id).disabled=false);
+    status(`Grabado (${(pcm.length/SR16).toFixed(1)} s, ~${syllables(pcm)} sílabas). ¿Lo guardas?`);
+  } else if(state.tab==="probar"){
+    state.rec=pcm; $("play2").disabled=false; status("Analizando…");
+    await new Promise(r=>setTimeout(r,20));
+    const t0=performance.now();
+    const cands = words().filter(w=>count(w)>0);
+    const sc = recognize(pcm,cands);
+    showResult(sc, pcm, performance.now()-t0);
+    status("¿Lo dijo bien? Marca abajo lo que te pareció a ti");
+  }
+}
+async function saveSample(pcm, word){
+  const s={word, pcm:f16i(pcm).buffer, date:Date.now()};
+  s.id = await put("samples", s); s.pcm=new Int16Array(s.pcm); SAMPLES.push(s);
+}
+function showResult(sc, pcm, ms){
+  const target=state.word, best=sc[0], tScore=sc.find(s=>s.word===target);
+  const rank = sc.indexOf(tScore)+1;
+  const second = sc[1] ? sc[1].d : best.d*1.3;
+  const margin = (second-best.d)/second;
+  let txt, ok = best.word===target;
+  if(ok) txt = margin>0.08 ? `✔ Reconocida: «${target}»` : `✔ Parece «${target}» (por poco)`;
+  else txt = `✖ Sonó más parecido a «${best.word}» (la buena quedó ${rank}ª)`;
+  $("verdict").textContent=txt; $("verdict").style.color=ok?"#7CFC9A":"#ffb4a8";
+  const worst=sc[sc.length-1].d, bestd=best.d;
+  $("result").innerHTML = sc.slice(0,5).map(s=>{ const p=Math.round(100*(1-(s.d-bestd)/((worst-bestd)||1))*0.85+15);
+    return `<div class="bar ${s.word===target?"target":""} ${s===best?"best":""}"><span class="w">${s.word}</span><span class="t"><i style="width:${p}%"></i></span><span style="width:60px">${s.d.toFixed(2)}</span></div>`; }).join("")
+    + `<div class="hint" style="text-align:center">Barra más larga = más parecido. Número = distancia (más bajo = más parecido). ${Math.round(ms)} ms · ${(pcm.length/SR16).toFixed(1)} s · ~${syllables(pcm)} sílabas</div>`;
+  state.lastTest = {target, guess:best.word, ok, margin, rank, dur:pcm.length/SR16, top:sc.slice(0,3).map(s=>[s.word,+s.d.toFixed(3)]), date:Date.now(), pcm};
+  $("judge").classList.remove("hide");
+}
+async function judge(human, add){
+  const t=state.lastTest; if(!t) return;
+  const rec={...t, human, pcm: f16i(t.pcm).buffer};
+  await put("tests", rec);
+  if(add) await saveSample(t.pcm, t.target);
+  $("judge").classList.add("hide"); renderChips();
+  status(t.ok===human ? "Anotado: el sistema acertó ✔" : "Anotado: el sistema se equivocó (sirve para ajustarlo)");
+  state.lastTest=null;
+}
+function randomWord(){ const ws=words().filter(w=>count(w)>0); if(!ws.length) return;
+  let w; do{ w=ws[Math.random()*ws.length|0]; } while(ws.length>1 && w===state.word); selectWord(w); }
+
+async function renderData(){
+  const tests = await getAll("tests");
+  const byWord={}; SAMPLES.forEach(s=>byWord[s.word]=(byWord[s.word]||0)+1);
+  const judged=tests.filter(t=>t.human!==undefined);
+  const agree=judged.filter(t=>t.ok===t.human).length;
+  const fa=judged.filter(t=>t.ok&&!t.human).length, fr=judged.filter(t=>!t.ok&&t.human).length;
+  $("summary").innerHTML = `<p><b>${SAMPLES.length}</b> muestras de <b>${Object.keys(byWord).length}</b> palabras · <b>${tests.length}</b> pruebas.</p>`
+    + (judged.length ? `<p>El sistema coincidió contigo en <b>${agree} de ${judged.length}</b> (${Math.round(100*agree/judged.length)} %). Dio por buena una mal dicha: ${fa} veces. Rechazó una bien dicha: ${fr} veces.</p>` : "");
+  $("tests").innerHTML = "<table><tr><th>Fecha</th><th>Palabra</th><th>Sistema</th><th>Tú</th><th>Duración</th><th></th></tr>" +
+    tests.slice(-40).reverse().map(t=>`<tr><td>${new Date(t.date).toLocaleString("es-ES")}</td><td>${t.target}</td><td>${t.ok?"✔":"✖ "+t.guess}</td><td>${t.human?"✔":"✖"}</td><td>${t.dur.toFixed(1)} s</td><td><button class="btn g small" data-id="${t.id}">▶</button></td></tr>`).join("") + "</table>";
+  $("tests").querySelectorAll("button").forEach(b=>b.onclick=()=>{ const t=tests.find(z=>z.id==b.dataset.id); play(new Int16Array(t.pcm)); });
+}
+const b64 = buf => { const u=new Uint8Array(buf); let s=""; for(let i=0;i<u.length;i+=0x8000) s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000)); return btoa(s); };
+const unb64 = s => { const b=atob(s), u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u.buffer; };
+$("exp").onclick = async()=>{
+  const tests=await getAll("tests");
+  const data={format:"goldeletras-voz-1", sampleRate:SR16, exported:new Date().toISOString(),
+    samples:SAMPLES.map(s=>({word:s.word,date:s.date,pcm16:b64(s.pcm.buffer)})),
+    tests:tests.map(t=>({...t,id:undefined,pcm:undefined,pcm16:b64(t.pcm)}))};
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"}));
+  a.download=`voz-${new Date().toISOString().slice(0,10)}.json`; a.click();
+};
+$("imp").onchange = async e=>{
+  const f=e.target.files[0]; if(!f) return; const d=JSON.parse(await f.text());
+  for(const s of d.samples||[]) await put("samples",{word:s.word,date:s.date,pcm:unb64(s.pcm16)});
+  for(const t of d.tests||[]){ const {pcm16,...r}=t; await put("tests",{...r,pcm:unb64(pcm16)}); }
+  await loadSamples(); renderChips(); renderData(); e.target.value="";
+};
+$("wipe").onclick = async()=>{ if(!confirm("¿Borrar todas las muestras y pruebas? Exporta antes si quieres guardarlas.")) return;
+  await clear("samples"); await clear("tests"); SAMPLES=[]; renderChips(); renderData(); };
+
+function setTab(t){
+  state.tab=t; document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
+  $("p-grabar").classList.toggle("hide",t!=="grabar"); $("p-grabar2").classList.toggle("hide",t!=="grabar");
+  $("p-probar").classList.toggle("hide",t!=="probar"); $("p-datos").classList.toggle("hide",t!=="datos");
+  ["word","mic","status","wave"].forEach(id=>$(id).classList.toggle("hide",t==="datos"));
+  $("say").parentElement.classList.toggle("hide",t==="datos");
+  if(t==="datos") renderData();
+  if(t==="probar" && count(state.word)===0) randomWord();
+  renderChips();
+}
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+$("mic").onclick=micPressed; $("say").onclick=sayModel;
+$("play").onclick=()=>play(state.rec); $("play2").onclick=()=>play(state.rec);
+$("keep").onclick=async()=>{ if(!state.rec) return; await saveSample(state.rec,state.word); state.rec=null;
+  ["play","keep","drop"].forEach(id=>$(id).disabled=true); renderChips(); renderSamples();
+  const n=count(state.word); status(n>=3?`Guardada. «${state.word}» ya tiene ${n} muestras ✔`:`Guardada (${n} de 3). Otra vez la misma palabra`); };
+$("drop").onclick=()=>{ state.rec=null; ["play","keep","drop"].forEach(id=>$(id).disabled=true); drawWave(null); status("Descartada. Pulsa el micrófono para repetir"); };
+$("next").onclick=randomWord;
+$("jyes").onclick=()=>judge(true,false); $("jno").onclick=()=>judge(false,false); $("jadd").onclick=()=>judge(true,true);
+$("set").onchange=()=>{ $("custom").classList.toggle("hide",$("set").value!=="custom"); localStorage.vozSet=$("set").value; selectWord(words()[0]||""); };
+$("custom").oninput=()=>{ localStorage.vozCustom=$("custom").value; renderChips(); };
+for(const [id,fmt] of [["wait",v=>v+" s"],["sil",v=>(+v).toFixed(1)+" s"],["max",v=>v+" s"]]){
+  const el=$(id), out=$(id+"v"); if(localStorage["voz_"+id]) el.value=localStorage["voz_"+id];
+  const f=()=>{ out.textContent=fmt(el.value); localStorage["voz_"+id]=el.value; }; el.oninput=f; f(); }
+document.addEventListener("keydown",e=>{
+  if(e.target.tagName==="TEXTAREA"||e.target.tagName==="INPUT") return;
+  if(e.code==="Space"){ e.preventDefault(); micPressed(); }
+  else if(e.key==="Enter" && state.tab==="grabar" && !$("keep").disabled){ e.preventDefault(); $("keep").click(); }
+});
+(async()=>{
+  db = await openDB(); await loadSamples();
+  if(localStorage.vozCustom) $("custom").value=localStorage.vozCustom;
+  if(localStorage.vozSet){ $("set").value=localStorage.vozSet; $("custom").classList.toggle("hide",$("set").value!=="custom"); }
+  selectWord(words()[0]||"casa");
+  speechSynthesis.getVoices();
+})();
+// para pruebas automáticas
+window.__voz = {mfcc, dtw, recognize, trim, syllables, saveSample, loadSamples, get SAMPLES(){return SAMPLES;}};
+</script>
+</body>
+</html>
